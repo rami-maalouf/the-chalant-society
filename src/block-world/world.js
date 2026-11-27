@@ -376,10 +376,9 @@ function walkPosition(p,point){
     point.z=mix(point.z,z,t);
     steps+=Math.sin(Math.PI*t);
   }
-  const retreat=ease(p,.307,.34)*(1-ease(p,.4,.4186));
   const stepBack=pulse(p,.54,.553,.574,.588);
-  point.x+=.56*retreat-.65*stepBack;
-  point.z+=.30*retreat+.36*stepBack;
+  point.x-=.65*stepBack;
+  point.z+=.36*stepBack;
   return steps;
 }
 const walkingPosition=new T.Vector3();
@@ -464,7 +463,7 @@ function render(){
     if(i===7)a.root.position.x-=.54*latePose;
     const facing=me?mix(followView?-2.16:a.angle,Math.atan2(attentionX-hx,Math.max(.32,attentionZ-hz)),ease(p,.17,.207)):
       mix(a.angle,i===1?1.05:-1.04,Math.max(response,i===1?reject:0));
-    const anticipation=followView && me?pulse(p,.365,.40,.413,.422):0;
+    const anticipation=followView && me?pulse(p,.38,.40,.413,.422):0;
     const travelFacing=mix(facing,1.8,anticipation);
     const exchangeFacing=me?mix(travelFacing,Math.PI/2,pass):i===4?mix(facing,-Math.PI/2,pass):facing;
     const toCenter=Math.atan2(-seats[i][0],.8-seats[i][1]);
@@ -485,7 +484,7 @@ function render(){
       a.body.scale.y=1-.15*photographerStep;
       a.legs[0].rotation.z=-.26*photographerStep;a.legs[1].rotation.z=.26*photographerStep;
     }
-    a.body.rotation.z=me?.13*sting+.13*photographerStep:i===7?-.29*latePose:i===6?.16*pose:0;
+    a.body.rotation.z=me?.13*photographerStep:i===7?-.29*latePose:i===6?.16*pose:0;
     const wave=(i===6?pose:i===7?latePose:0)+([0,2,4,6,11].includes(i)?ease(p,.94,.97):0);
     const right=a.arms[1];
     right.rotation.set(-.22*wave,0,0);
@@ -514,7 +513,7 @@ function render(){
     a.head.rotation.x-=.19*joy;
     if(me){
       // once the cap adjustment is over, fold in and let the silence hang.
-      a.body.scale.y-=.10*sink;
+      a.waist.position.y-=.10*sink;
       a.arms[0].rotation.x-=.88*sink;
       a.arms[0].rotation.z+=.52*sink;
       a.elbows[0].rotation.z+=.84*sink;
@@ -529,7 +528,7 @@ function render(){
     a.arms[0].rotation.z-=1.65*answer+1.22*photoLaugh+1.82*cheer+.30*joy;
     a.elbows[0].rotation.x-=1.58*answer+.65*cheer;
     right.rotation.z+=.28*joy+.97*photoLaugh+1.25*cheer;
-    a.waist.rotation.z=.13*(i%2?1:-1)*(answer+photoLaugh+cheer);
+    a.waist.rotation.z=.13*(sadness+(i%2?1:-1)*(answer+photoLaugh+cheer));
     const lift=answer+photoLaugh+cheer;
     if(!reduced.matches) a.body.position.y+=.19*lift;
     if(followView && me && walk>0){
