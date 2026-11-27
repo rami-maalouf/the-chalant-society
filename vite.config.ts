@@ -37,7 +37,7 @@ function devRoutes(): Plugin {
         const url = new URL(req.url ?? '/', 'http://localhost');
 
         const page = url.pathname.replace(/\/$/, '');
-        if (page === '/merch' || page === '/crowd') {
+        if (page === '/merch' || page === '/crowd' || page === '/3D') {
           req.url = page + '.html' + url.search;
           return next();
         }
@@ -85,6 +85,7 @@ export default defineConfig(({ mode }) => {
         input: {
           main: path.resolve(__dirname, 'index.html'),
           merch: path.resolve(__dirname, 'merch.html'),
+          story3D: path.resolve(__dirname, '3D.html'),
           crowd: path.resolve(__dirname, 'crowd.html'),
         },
       },
