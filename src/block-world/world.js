@@ -4,6 +4,7 @@ const canvas = document.querySelector("canvas");
 
 const hint = document.querySelector("#hint");
 const replay = document.querySelector("#replay");
+const followView = new URLSearchParams(location.search).get("camera") === "follow";
 const scene = new T.Scene();
 scene.background = new T.Color(0xbee4ec);
 scene.fog = new T.FogExp2(0xd1e5dc, .016);
@@ -84,6 +85,19 @@ shop(-8,-15,6.7,6.9,0xd59274,0xc96848);
 shop(-1.8,-16,5.6,5.15,0xe5b965,0x799680);
 shop(4.7,-15,7.1,7.7,0xaabbbb,0x587e82);
 shop(11,-14,5.4,5.6,0xe4a891,0xc67757);
+// turn the side streets toward the square for the traveling camera.
+if(followView){
+  for(const [x,z,angle,wall,awning] of [
+    [-20,-6,Math.PI/2,0xd89e76,0x697c81],[-20,1,Math.PI/2,0x9eafa8,0xa66849],
+    [21,-6,-Math.PI/2,0xd2aa7d,0x697e73],[21,2,-Math.PI/2,0xa9b5af,0xac7653],
+    [6,21,Math.PI,0xddab83,0x788c70],[-2,21,Math.PI,0xb0bec4,0x72918d],
+  ]){
+    const first=staticBoxes.length;
+    shop(0,0,7,5.15,wall,awning);
+    const street=new T.Matrix4().makeRotationY(angle).setPosition(x,0,z);
+    for(const [matrix] of staticBoxes.slice(first))matrix.premultiply(street);
+  }
+}
 for(let i=0;i<17;i++){
   const h=4+((i*13)%9);
   tile((i-8)*3.5,h/2,-22-(i%3)*3,3.35,h,4,[0xa5bbbe,0xb2c0bd,0xc4b7ab][i%3]);
@@ -346,6 +360,61 @@ function floatOver(sprite,actor,height,visible) {
   sprite.position.copy(actor.root.position);sprite.position.y=height;
 }
 
+// sample the same walk a little earlier to give the boom weight. this stays
+// deterministic when a reader scrolls backwards, jumps, or replays the story.
+function walkPosition(p,point){
+  point.set(hero.x,0,hero.z);
+  let steps=0;
+  if(followView){
+    const arrival=ease(p,0,.134);
+    point.x+=2.4*(1-arrival);point.z+=1.7*(1-arrival);
+    steps=Math.sin(Math.PI*arrival);
+  }
+  for(const [start,finish,x,z] of stops){
+    const t=ease(p,start,finish);
+    point.x=mix(point.x,x,t);
+    point.z=mix(point.z,z,t);
+    steps+=Math.sin(Math.PI*t);
+  }
+  const retreat=ease(p,.307,.34)*(1-ease(p,.4,.4186));
+  const stepBack=pulse(p,.54,.553,.574,.588);
+  point.x+=.56*retreat-.65*stepBack;
+  point.z+=.30*retreat+.36*stepBack;
+  return steps;
+}
+const walkingPosition=new T.Vector3();
+const trailing=new T.Vector3();
+function setFollowCamera(p,portrait,walk){
+  const here=hero.root.position;
+  const earlier=p-(reduced.matches?0:.0028);
+  walkPosition(earlier,trailing);
+  const gathering=ease(earlier,.82,.89);
+  trailing.x=mix(trailing.x,seats[0][0],gathering);
+  trailing.z=mix(trailing.z,seats[0][1],gathering);
+  // swing on the open side of the plaza as the character turns for the next rep.
+  const turn=ease(p,.35,.418);
+  const closing=ease(p,.775,.90);
+  const heading=mix(4.12,2.13,turn);
+  // drift off the travel axis at a stop so the two faces and their hands separate.
+  const glance=pulse(p,.205,.225,.34,.376)*-.45
+    +pulse(p,.411,.428,.45,.462)*.46
+    +pulse(p,.469,.488,.513,.524)*.46
+    +ease(p,.524,.547)*.81;
+  const boomAngle=mix(heading+glance,Math.PI-.15,closing);
+  const photo=pulse(p,.515,.55,.582,.62);
+  const narrow=Math.min(1,camera.aspect);
+  const boom=(portrait?4.65/narrow**.37:4.7)+1.1*photo+1.45*closing;
+  camera.position.set(trailing.x-Math.sin(boomAngle)*boom,
+    2.45+.48*photo+1.35*closing,
+    trailing.z-Math.cos(boomAngle)*boom);
+  const aim=mix(.8,2.0,photo);
+  camera.fov=portrait?60:55;
+  camera.lookAt(mix(here.x+Math.sin(heading)*aim,1.16,closing),1.00+.17*closing,
+    mix(here.z+Math.cos(heading)*aim,.5,closing));
+  if(!reduced.matches)camera.fov+=1.8*walk;
+  camera.updateProjectionMatrix();
+}
+
 function render(){
   const p=T.MathUtils.clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight),0,1);
   const portrait=innerWidth<innerHeight;
@@ -358,10 +427,8 @@ function render(){
   lamps.visible=daylight<.82;
   starField.material.opacity=1-ease(p,.39,.59);
   const rep=Math.min(3,Math.max(0,1+Math.floor((p-.4)/.062)));
-  let hx=hero.x,hz=hero.z,walk=0;
-  for(const [a,b,x,z] of stops) {
-    const t=ease(p,a,b);hx=mix(hx,x,t);hz=mix(hz,z,t);walk+=Math.sin(Math.PI*t);
-  }
+  const walk=walkPosition(p,walkingPosition);
+  const {x:hx,z:hz}=walkingPosition;
   let attentionX=people[1].x,attentionZ=people[1].z;
   for(let i=1;i<stops.length;i++){
     const turn=ease(p,stops[i][0],stops[i][0]+.009);
@@ -371,8 +438,6 @@ function render(){
   // the hand stays up after the stranger has already gone back to their phone.
   const greeting=pulse(p,.218,.235,.287,.312);
   const fixHat=pulse(p,.285,.307,.322,.34);
-  const retreat=ease(p,.307,.34)*(1-ease(p,.4,.4186));
-  hx+=.56*retreat;hz+=.30*retreat;
   const sting=pulse(p,.273,.306,.339,.378);
   const sink=pulse(p,.306,.326,.343,.377);
   const sharedSmile=ease(p,.433,.448);
@@ -388,7 +453,6 @@ function render(){
   const pose=pulse(p,.542,.55,.557,.565);
   const latePose=pulse(p,.556,.565,.573,.583);
   const photographerStep=pulse(p,.54,.553,.574,.588);
-  hx-=.65*photographerStep;hz+=.36*photographerStep;
   const shutter=pulse(p,.546,.552,.566,.573);
   people.forEach((a,i)=>{
     const me=i===0, pair=i===6||i===7;
@@ -396,9 +460,11 @@ function render(){
     const phone=pair?0:1-response;
     a.root.position.set(mix(me?hx:a.x,seats[i][0],gather),0,mix(me?hz:a.z,seats[i][1],gather));
     if(i===7)a.root.position.x-=.54*latePose;
-    const facing=me?mix(a.angle,Math.atan2(attentionX-hx,Math.max(.32,attentionZ-hz)),ease(p,.17,.207)):
+    const facing=me?mix(followView?-2.16:a.angle,Math.atan2(attentionX-hx,Math.max(.32,attentionZ-hz)),ease(p,.17,.207)):
       mix(a.angle,i===1?1.05:-1.04,Math.max(response,i===1?reject:0));
-    const exchangeFacing=me?mix(facing,Math.PI/2,pass):i===4?mix(facing,-Math.PI/2,pass):facing;
+    const anticipation=followView && me?pulse(p,.365,.40,.413,.422):0;
+    const travelFacing=mix(facing,1.8,anticipation);
+    const exchangeFacing=me?mix(travelFacing,Math.PI/2,pass):i===4?mix(facing,-Math.PI/2,pass):facing;
     const toCenter=Math.atan2(-seats[i][0],.8-seats[i][1]);
     a.root.rotation.y=exchangeFacing+Math.atan2(Math.sin(toCenter-exchangeFacing),Math.cos(toCenter-exchangeFacing))*gather;
     a.head.rotation.x=.76*phone*(i===1?1-reject:1)+(me?.43*sting:0);
@@ -464,6 +530,12 @@ function render(){
     a.waist.rotation.z=.13*(i%2?1:-1)*(answer+photoLaugh+cheer);
     const lift=answer+photoLaugh+cheer;
     if(!reduced.matches) a.body.position.y+=.19*lift;
+    if(followView && me && walk>0){
+      const stride=step*walk;
+      a.arms[0].rotation.x+=.30*stride;
+      right.rotation.x-=.27*stride;
+      a.waist.rotation.y=.065*stride;
+    }else a.waist.rotation.y=0;
     holdPhone(a,phone);
   });
   // a single flower bridges the hands during the exchange, including in reverse.
@@ -511,6 +583,7 @@ function render(){
   camera.updateProjectionMatrix();
   camera.position.set(cx+.16+photoWide*.72,mix(2.45,6.5,square)+1.4*wide,mix(hz+distance,distance,square));
   camera.lookAt(cx,mix(1.01,.68,square),mix(hz,-.6,square));
+  if(followView)setFollowCamera(p,portrait,walk);
   camera.updateMatrixWorld();
 
   beats.forEach((beat,i)=>{
