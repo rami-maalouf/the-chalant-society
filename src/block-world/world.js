@@ -580,6 +580,8 @@ function render(){
   const actorX=mix(hx,(hx+attentionX)/2+.64*photoWide,follow);
   const cx=mix(actorX,0,square);
   const distance=mix(mix(portrait?8.7:6.9,portrait?17:12,wide)+photoWide*(portrait?3:1.4),mix(portrait?30:17,portrait?23:13.2,gather),square);
+  const interaction=pulse(p,.17,.215,.58,.598);
+  camera.zoom=1+interaction*(.12-(portrait?.04:0)*photoWide);
   camera.aspect=innerWidth/innerHeight;camera.fov=portrait?56:49;
   camera.updateProjectionMatrix();
   camera.position.set(cx+.16+photoWide*.72,mix(2.45,6.5,square)+1.4*wide,mix(hz+distance,distance,square));
