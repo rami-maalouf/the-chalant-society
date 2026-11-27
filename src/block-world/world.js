@@ -393,24 +393,26 @@ function setFollowCamera(p,portrait,walk){
   trailing.z=mix(trailing.z,seats[0][1],gathering);
   // swing on the open side of the plaza as the character turns for the next rep.
   const turn=ease(p,.35,.418);
-  const closing=ease(p,.775,.90);
+  const reveal=ease(p,.598,.695);
+  const closing=ease(p,.80,.90);
+  const plazaWide=reveal*(1-closing);
   const heading=mix(4.12,2.13,turn);
   // drift off the travel axis at a stop so the two faces and their hands separate.
   const glance=pulse(p,.205,.225,.34,.376)*-.45
     +pulse(p,.411,.428,.45,.462)*.46
     +pulse(p,.469,.488,.513,.524)*.46
     +ease(p,.524,.547)*.81;
-  const boomAngle=mix(heading+glance,Math.PI-.15,closing);
+  const boomAngle=mix(heading+glance,Math.PI-.15,reveal);
   const photo=pulse(p,.515,.55,.582,.62);
   const narrow=Math.min(1,camera.aspect);
-  const boom=(portrait?4.65/narrow**.37:4.7)+1.1*photo+1.45*closing;
-  camera.position.set(trailing.x-Math.sin(boomAngle)*boom,
-    2.45+.48*photo+1.35*closing,
+  const boom=(portrait?4.65/narrow**.37:4.7)+1.1*photo+1.45*reveal+(portrait?13:6)*plazaWide;
+  camera.position.set(mix(trailing.x,1.16,plazaWide)-Math.sin(boomAngle)*boom,
+    2.45+.48*photo+1.35*reveal+2.4*plazaWide,
     trailing.z-Math.cos(boomAngle)*boom);
   const aim=mix(.8,2.0,photo);
   camera.fov=portrait?60:55;
-  camera.lookAt(mix(here.x+Math.sin(heading)*aim,1.16,closing),1.00+.17*closing,
-    mix(here.z+Math.cos(heading)*aim,.5,closing));
+  camera.lookAt(mix(here.x+Math.sin(heading)*aim,1.16,reveal),1.00+.17*reveal,
+    mix(here.z+Math.cos(heading)*aim,.5,reveal));
   if(!reduced.matches)camera.fov+=1.8*walk;
   camera.updateProjectionMatrix();
 }
